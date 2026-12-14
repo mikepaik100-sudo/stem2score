@@ -1,4 +1,6 @@
 """웹 UI: python app.py  →  http://127.0.0.1:7860"""
+import shutil
+import traceback
 from pathlib import Path
 
 import gradio as gr
@@ -16,6 +18,10 @@ def process(audio_file, url, instrument, bpm, time_sig, grid, sensitivity, skip_
     if not audio_file and not (url or "").strip():
         raise gr.Error("MP3 파일을 올리거나 유튜브 URL을 입력하세요.")
 
+    if not shutil.which("ffmpeg"):
+        raise gr.Error("ffmpeg를 찾을 수 없습니다. ffmpeg를 설치한 뒤 cmd 창을 새로 열고 "
+                       "python app.py를 다시 실행하세요.", duration=None)
+
     if audio_file:
         source = Path(audio_file)
         title = source.stem
@@ -24,12 +30,23 @@ def process(audio_file, url, instrument, bpm, time_sig, grid, sensitivity, skip_
         try:
             source = download_youtube(url.strip(), WORK_DIR / "downloads")
         except Exception as e:
-            raise gr.Error(f"다운로드 실패: {e}")
+            traceback.print_exc()
+            raise gr.Error(f"유튜브 다운로드 실패: {e}", duration=None)
         title = source.stem
 
-    res = run(source, instrument, title=title, skip_separation=skip_sep,
-              bpm=bpm or None, time_sig=time_sig, divisions=int(grid), sensitivity=sensitivity,
-              log=lambda msg, frac: progress(frac, desc=msg))
+    stage = {"msg": "준비"}
+
+    def log(msg, frac):
+        stage["msg"] = msg
+        progress(frac, desc=msg)
+
+    try:
+        res = run(source, instrument, title=title, skip_separation=skip_sep,
+                  bpm=bpm or None, time_sig=time_sig, divisions=int(grid),
+                  sensitivity=sensitivity, log=log)
+    except Exception as e:
+        traceback.print_exc()
+        raise gr.Error(f"'{stage['msg']}' 단계에서 실패: {type(e).__name__}: {e}", duration=None)
 
     files = [str(p) for p in (res.stem_wav, res.midi, res.musicxml) if p]
     if not res.svg_pages:
@@ -68,4 +85,4 @@ with gr.Blocks(title="stem2score") as demo:
 
 if __name__ == "__main__":
     WORK_DIR.mkdir(parents=True, exist_ok=True)
-    demo.queue().launch(allowed_paths=[str(WORK_DIR)])
+    demo.queue().launch(allowed_paths=[str(WORK_DIR)], show_error=True)
