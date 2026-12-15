@@ -68,9 +68,10 @@ def _to_chord_stream(qnotes, mono: Optional[str], max_poly: int, shift: int,
 
 def _respell(part: stream.Stream, k: key.Key):
     """MIDI에서 온 명시적 내추럴을 지우고, 플랫 조에서는 샵 표기를 플랫으로 바꾼다."""
-    for p in part.recurse().pitches:
-        if p.accidental is not None and p.accidental.name == "natural":
-            p.accidental = None
+    for n in part.recurse().notes:
+        for p in n.pitches:
+            if p.accidental is not None and p.accidental.name == "natural":
+                p.accidental = None
     if k.sharps >= 0:
         return
     for p in part.recurse().getElementsByClass(note.Note):

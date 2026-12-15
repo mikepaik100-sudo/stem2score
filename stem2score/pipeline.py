@@ -7,6 +7,7 @@ from typing import Callable, List, Optional
 
 from music21 import key as m21key
 
+from .audio import to_wav
 from .instruments import INSTRUMENTS
 from .notation import build_score, render_svg_pages, write_musicxml
 from .separate import separate
@@ -37,7 +38,12 @@ def run(source: Path, instrument_key: str, *, title: str = "", skip_separation: 
     spec = INSTRUMENTS[instrument_key]
     out_dir = out_dir or WORK_DIR / "output"
     out_dir.mkdir(parents=True, exist_ok=True)
-    base = f"{_slug(title or source.stem)}_{instrument_key}"
+    title = title or source.stem
+    base = f"{_slug(title)}_{instrument_key}"
+
+    # 0) 어떤 형식이든 WAV로 통일
+    log("오디오 불러오는 중...", 0.02)
+    source = to_wav(source, WORK_DIR / "inputs")
 
     # 1) 악기 분리
     if skip_separation:
@@ -68,7 +74,7 @@ def run(source: Path, instrument_key: str, *, title: str = "", skip_separation: 
     # 4) 악보
     log("악보 생성 중...", 0.85)
     score = build_score(notes, spec, res.bpm, first_beat, time_sig, divisions,
-                        title=f"{title or source.stem} — {spec.label}", key_name=key_name)
+                        title=f"{title} — {spec.label}", key_name=key_name)
     res.key = m21key.Key(key_name).name
     res.musicxml = write_musicxml(score, out_dir / f"{base}.musicxml")
     res.svg_pages = render_svg_pages(res.musicxml)

@@ -5,11 +5,14 @@ from pathlib import Path
 def download_youtube(url: str, out_dir: Path) -> Path:
     import yt_dlp
 
+    from .audio import ffmpeg_exe
+
     out_dir.mkdir(parents=True, exist_ok=True)
     opts = {
         "format": "bestaudio/best",
         "outtmpl": str(out_dir / "%(id)s.%(ext)s"),
         "noplaylist": True,
+        "ffmpeg_location": ffmpeg_exe(),
         "quiet": True,
         "no_warnings": True,
         "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "wav"}],

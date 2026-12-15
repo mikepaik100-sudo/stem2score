@@ -16,9 +16,21 @@ MP3를 올리거나 유튜브 URL을 넣으면 **원하는 악기만 분리(isol
 | 템포·조성 | librosa | 원곡 믹스에서 BPM·첫 박·조성(Krumhansl) 추정 |
 | 악보 | music21 → MusicXML, **Verovio** → SVG | 16분음표 격자 양자화, 큰보표(피아노), 기타·베이스 옥타브 기보 |
 
-## 설치
+## Windows 빠른 시작 (추천)
 
-Python 3.10~3.12, **ffmpeg** 필요 (`brew install ffmpeg` / `sudo apt install ffmpeg` / Windows는 ffmpeg.org).
+1. GitHub 페이지에서 **`<> Code` → Download ZIP** 으로 받아 압축을 풉니다.
+2. 압축을 푼 폴더에서 **`setup.bat`** 을 더블클릭합니다.
+   - Python 3.11이 없으면 자동으로 설치하고, 필요한 패키지(약 1GB)를 받습니다. 처음엔 10~20분 걸립니다.
+   - 마지막에 **설치 점검**(`doctor.py`)이 짧은 테스트 음원으로 분리→채보→악보를 실제로 한 번 돌려 봅니다.
+   - "Setup complete!" 가 나오면 성공입니다. 실패하면 화면의 오류를 캡처해 주세요.
+3. 이후에는 **`run.bat`** 을 더블클릭하면 브라우저가 자동으로 열립니다.
+
+> Windows에서 "PC 보호" 창이 뜨면 **추가 정보 → 실행** 을 누르세요.
+> ffmpeg는 따로 설치할 필요가 없습니다 (`imageio-ffmpeg` 패키지에 포함).
+
+## 수동 설치 (Mac / Linux / 직접 설치)
+
+Python 3.10~3.12 필요 (ffmpeg는 패키지에 포함되어 따로 설치할 필요 없음).
 
 ```bash
 cd stem2score
@@ -27,6 +39,8 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 pip install --no-deps basic-pitch==0.4.0
 ```
+
+설치가 잘 됐는지 확인: `python doctor.py`
 
 > basic-pitch는 기본 의존성으로 TensorFlow를 설치하는데, 이 프로젝트는 ONNX 백엔드만 쓰므로 `--no-deps`로 설치합니다.
 > 처음 분리할 때 Demucs 모델 가중치(약 80MB)를 자동 다운로드합니다.
@@ -71,10 +85,13 @@ python cli.py vocals_only.wav -i vocals --no-separate      # 이미 분리된 �
 
 ## 구조
 ```
+setup.bat / run.bat     Windows 설치 / 실행 (더블클릭)
+doctor.py               설치 자가 점검
 app.py                  웹 UI (Gradio)
 cli.py                  명령줄
 stem2score/
   instruments.py        악기별 설정 (주파수 범위, 단선율/화음, 보표, 옥타브 기보)
+  audio.py              어떤 형식이든 WAV로 변환 (ffmpeg 내장)
   download.py           유튜브 → WAV
   separate.py           Demucs 분리 + 캐시
   transcribe.py         Basic Pitch 채보, 템포·조성 추정

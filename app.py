@@ -1,5 +1,4 @@
 """웹 UI: python app.py  →  http://127.0.0.1:7860"""
-import shutil
 import traceback
 from pathlib import Path
 
@@ -17,10 +16,6 @@ def process(audio_file, url, instrument, bpm, time_sig, grid, sensitivity, skip_
             progress=gr.Progress()):
     if not audio_file and not (url or "").strip():
         raise gr.Error("MP3 파일을 올리거나 유튜브 URL을 입력하세요.")
-
-    if not shutil.which("ffmpeg"):
-        raise gr.Error("ffmpeg를 찾을 수 없습니다. ffmpeg를 설치한 뒤 cmd 창을 새로 열고 "
-                       "python app.py를 다시 실행하세요.", duration=None)
 
     if audio_file:
         source = Path(audio_file)
@@ -85,4 +80,4 @@ with gr.Blocks(title="stem2score") as demo:
 
 if __name__ == "__main__":
     WORK_DIR.mkdir(parents=True, exist_ok=True)
-    demo.queue().launch(allowed_paths=[str(WORK_DIR)], show_error=True)
+    demo.queue().launch(allowed_paths=[str(WORK_DIR)], show_error=True, inbrowser=True)
