@@ -36,10 +36,18 @@ def _device():
     return "cpu"
 
 
+CHUNK_SECONDS = 30.0    # 한 번에 분리할 길이. 메모리 사용량이 곡 길이와 무관하게 일정해진다
+OVERLAP_SECONDS = 2.0   # 조각 경계는 겹쳐서 부드럽게 이어 붙인다
+
+
 def separate(audio_path: Path, cache_dir: Path, model=None, model_name: str = MODEL_NAME,
              progress: Optional[Callable[[float], None]] = None) -> dict:
-    """모든 스템을 분리해 {스템이름: wav경로}를 돌려준다."""
-    import librosa
+    """모든 스템을 분리해 {스템이름: wav경로}를 돌려준다.
+
+    곡 전체를 한꺼번에 처리하지 않고 30초 조각으로 나눠 분리한 뒤 바로 파일에 쓴다.
+    """
+    import gc
+
     import torch
     from demucs.apply import apply_model
 
@@ -50,27 +58,54 @@ def separate(audio_path: Path, cache_dir: Path, model=None, model_name: str = MO
         return stems
 
     sr = model.samplerate
-    wav, _ = librosa.load(str(audio_path), sr=sr, mono=False)
-    if wav.ndim == 1:
-        wav = np.stack([wav, wav])
-    wav = torch.from_numpy(wav[: model.audio_channels]).float()
+    wav, file_sr = sf.read(str(audio_path), dtype="float32", always_2d=True)  # (n, ch)
+    if file_sr != sr:
+        import librosa
+        wav = librosa.resample(wav.T, orig_sr=file_sr, target_sr=sr).T
+    wav = wav.T  # (ch, n)
+    if wav.shape[0] == 1:
+        wav = np.concatenate([wav, wav])
+    wav = torch.from_numpy(np.ascontiguousarray(wav[: model.audio_channels]))
 
     ref = wav.mean(0)
     mean, std = ref.mean(), ref.std() + 1e-8
-    mix = ((wav - mean) / std)[None]
-
-    total = mix.shape[-1]
-
-    def cb(d):
-        if progress and d.get("state") == "end":
-            progress(min(1.0, d.get("segment_offset", 0) / total))
-
-    with torch.no_grad():
-        out = apply_model(model, mix, device=_device(), shifts=1, split=True,
-                          overlap=0.25, progress=False, callback=cb)[0]
-    out = out * std + mean
+    mix = (wav - mean) / std
+    del wav, ref
+    n = mix.shape[-1]
+    step = int(CHUNK_SECONDS * sr)
+    ov = int(OVERLAP_SECONDS * sr)
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    for i, s in enumerate(model.sources):
-        sf.write(stems[s], out[i].T.cpu().numpy(), sr, subtype="PCM_16")
+    tmp = {s: out_dir / f"{s}.partial.wav" for s in model.sources}
+    writers = {s: sf.SoundFile(str(tmp[s]), "w", sr, model.audio_channels, subtype="PCM_16")
+               for s in model.sources}
+    try:
+        start, tail = 0, None
+        while True:
+            end = min(n, start + step + ov)
+            with torch.inference_mode():
+                out = apply_model(model, mix[None, :, start:end], device=_device(), shifts=1,
+                                  split=True, overlap=0.25, progress=False)[0].cpu()
+            out = out * std + mean  # (sources, ch, L)
+            if tail is not None:  # 앞 조각 끝부분과 교차 페이드
+                k = tail.shape[-1]
+                fade = torch.linspace(0.0, 1.0, k)
+                out[..., :k] = tail * (1 - fade) + out[..., :k] * fade
+            last = end >= n
+            keep = out if last else out[..., : out.shape[-1] - ov]
+            for i, s in enumerate(model.sources):
+                writers[s].write(keep[i].T.numpy())
+            tail = None if last else out[..., out.shape[-1] - ov:].clone()
+            del out, keep
+            gc.collect()
+            if progress:
+                progress(min(1.0, end / n))
+            if last:
+                break
+            start = end - ov
+    finally:
+        for w in writers.values():
+            w.close()
+    for s in model.sources:  # 끝까지 성공했을 때만 캐시로 확정
+        tmp[s].replace(stems[s])
     return stems

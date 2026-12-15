@@ -24,6 +24,10 @@ MP3를 올리거나 유튜브 URL을 넣으면 **원하는 악기만 분리(isol
    - 마지막에 **설치 점검**(`doctor.py`)이 짧은 테스트 음원으로 분리→채보→악보를 실제로 한 번 돌려 봅니다.
    - "Setup complete!" 가 나오면 성공입니다. 실패하면 화면의 오류를 캡처해 주세요.
 3. 이후에는 **`run.bat`** 을 더블클릭하면 브라우저가 자동으로 열립니다.
+4. 설치 점검만 다시 하고 싶으면 **`check.bat`** 을 더블클릭합니다.
+
+> **메모리:** 악기 분리에는 실행할 때 남는 메모리가 약 2 GB 필요합니다 (곡 길이와 무관하게 30초씩 나눠 처리).
+> "not enough memory" 오류가 나면 브라우저 탭·다른 프로그램을 닫고 다시 해 보세요.
 
 > Windows에서 "PC 보호" 창이 뜨면 **추가 정보 → 실행** 을 누르세요.
 > ffmpeg는 따로 설치할 필요가 없습니다 (`imageio-ffmpeg` 패키지에 포함).
@@ -86,6 +90,7 @@ python cli.py vocals_only.wav -i vocals --no-separate      # 이미 분리된 �
 ## 구조
 ```
 setup.bat / run.bat     Windows 설치 / 실행 (더블클릭)
+check.bat               설치 점검만 다시 실행
 doctor.py               설치 자가 점검
 app.py                  웹 UI (Gradio)
 cli.py                  명령줄

@@ -39,6 +39,47 @@ print(f"Python {platform.python_version()} ({sys.executable})")
 print(f"OS     {platform.platform()}")
 
 
+def memory_gb():
+    """(전체 RAM, 지금 남은 RAM) GB. 알 수 없으면 None."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+
+            class MEMORYSTATUSEX(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                            ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+            st = MEMORYSTATUSEX()
+            st.dwLength = ctypes.sizeof(st)
+            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st))
+            return st.ullTotalPhys / 2**30, st.ullAvailPhys / 2**30
+        info = dict(line.split(":", 1) for line in open("/proc/meminfo"))
+        kb = lambda k: int(info[k].split()[0]) / 2**20
+        return kb("MemTotal"), kb("MemAvailable")
+    except Exception:
+        return None
+
+
+import shutil  # noqa: E402
+
+mem = memory_gb()
+if mem:
+    print(f"RAM    전체 {mem[0]:.1f} GB / 지금 남은 메모리 {mem[1]:.1f} GB")
+disk = shutil.disk_usage(ROOT)
+print(f"디스크 남은 공간 {disk.free / 2**30:.1f} GB ({ROOT.anchor or '/'})")
+warnings = []
+if mem and mem[1] < 2.0:
+    warnings.append(f"남은 메모리가 {mem[1]:.1f} GB로 적습니다. 악기 분리에는 약 2 GB가 필요합니다. "
+                    "브라우저 탭이나 다른 프로그램을 닫고 다시 실행해 보세요.")
+if disk.free < 3 * 2**30:
+    warnings.append(f"디스크 남은 공간이 {disk.free / 2**30:.1f} GB로 적습니다. "
+                    "3 GB 이상 비워 주세요 (Windows는 디스크가 꽉 차면 메모리도 부족해집니다).")
+for w in warnings:
+    print(f"  ! 주의: {w}")
+
+
 @step("Python 버전 확인 (3.10 ~ 3.12 필요)")
 def _():
     v = sys.version_info
@@ -122,4 +163,7 @@ if ok:
     print(" 모두 정상입니다! run.bat (또는 python app.py) 으로 프로그램을 실행하세요.")
 else:
     print(" 실패한 항목이 있습니다. 위의 '자세한 오류' 부분을 복사해서 알려주세요.")
+    after = memory_gb()
+    if after:
+        print(f" (점검 후 남은 메모리 {after[1]:.1f} GB / 전체 {after[0]:.1f} GB)")
 sys.exit(0 if ok else 1)
